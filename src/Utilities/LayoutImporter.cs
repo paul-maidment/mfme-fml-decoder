@@ -118,7 +118,6 @@ namespace MfmeFmlDecoder.Utilities
             ApplyImages(node["Images"] as JsonObject, ordinal, images, component);
             ApplyDerivedProperties(node, component);
             ApplySegmentLamps(node["SegmentLamps"], component);
-            ApplySevenSegBlockDigits(node["Digits"], component);
             ApplyDefaultSubLampTable(component);
 
             component.OrdinalComponentIdentifier = ordinal;
@@ -482,68 +481,6 @@ namespace MfmeFmlDecoder.Utilities
             sevenSeg.SublampTable = table;
         }
 
-        /// <summary>
-        /// SevenSegBlock serialises one object per digit (<c>Digits</c>): its boolean display flags,
-        /// and either a single <c>LampNumber</c> or a programmable <c>SegmentLamps</c> set. The model
-        /// keeps those as per-digit arrays (they are [JsonIgnore]d), so rebuild them here or the
-        /// writer emits no 0x38/0x39/0x09/0x0B/0x0D/0x11/0x13/0x1B/0x1D at all.
-        /// </summary>
-        private static void ApplySevenSegBlockDigits(JsonNode node, BaseComponent component)
-        {
-            if (component is not SevenSegBlock block || node is not JsonArray digits || digits.Count == 0)
-            {
-                return;
-            }
-
-            string[] flagNames = { "Visible", "Programmable", "DPOn", "DPOff", "AutoDP", "ZeroOn" };
-            var flags = new Dictionary<string, bool[]>(flagNames.Length);
-            foreach (string flagName in flagNames)
-            {
-                flags[flagName] = new bool[digits.Count];
-            }
-
-            var lampNumbers = new List<int>(digits.Count);
-            var programmable = new Dictionary<int, uint[]>();
-
-            for (int i = 0; i < digits.Count; i++)
-            {
-                if (digits[i] is not JsonObject digit)
-                {
-                    lampNumbers.Add(-1);
-                    continue;
-                }
-
-                foreach (string flagName in flagNames)
-                {
-                    bool value = digit[flagName] is JsonValue fv && fv.TryGetValue(out bool b) && b;
-                    flags[flagName][i] = value;
-                }
-
-                if (digit["SegmentLamps"] is JsonArray segmentLamps && segmentLamps.Count > 0)
-                {
-                    var lamps = new uint[segmentLamps.Count];
-                    for (int j = 0; j < segmentLamps.Count; j++)
-                    {
-                        lamps[j] = (uint)ReadInt(segmentLamps[j]);
-                    }
-
-                    programmable[i] = lamps;
-                    lampNumbers.Add(-1);
-                }
-                else if (digit["LampNumber"] is JsonValue ln)
-                {
-                    lampNumbers.Add(ReadInt(ln));
-                }
-                else
-                {
-                    lampNumbers.Add(-1);
-                }
-            }
-
-            block.DigitFlags = flags;
-            block.DigitLampNumbers = lampNumbers;
-            block.ProgrammableLampNumbers = programmable.Count > 0 ? programmable : null;
-        }
         private static void ApplyDefaultSubLampTable(BaseComponent component)
         {
             // Contract: layout.json may omit SubLampNumberTable. Absence means the empty
