@@ -118,6 +118,7 @@ namespace MfmeFmlDecoder.Utilities
             ApplyImages(node["Images"] as JsonObject, ordinal, images, component);
             ApplyDerivedProperties(node, component);
             ApplySegmentLamps(node["SegmentLamps"], component);
+            ApplySevenSegBlockDpFlags(node["Digits"], component);
             ApplyDefaultSubLampTable(component);
 
             component.OrdinalComponentIdentifier = ordinal;
@@ -481,6 +482,61 @@ namespace MfmeFmlDecoder.Utilities
             sevenSeg.SublampTable = table;
         }
 
+        /// <summary>
+        /// SevenSegBlock stores its decimal-point state per digit in the 0x09 (DPOn), 0x11 (AutoDP)
+        /// and 0x1D (DPOff) flag arrays. The model keeps those as per-digit arrays but only emits the
+        /// combined <c>Digits</c> array, so nothing re-supplies them on rebuild and every digit loses
+        /// its DP setting. Restore exactly those three flags; the lamp-table tags (0x1B) are left
+        /// alone because that table is all-or-nothing.
+        /// </summary>
+        private static void ApplySevenSegBlockDpFlags(JsonNode node, BaseComponent component)
+        {
+            if (component is not SevenSegBlock block || node is not JsonArray digits || digits.Count == 0)
+            {
+                return;
+            }
+
+            if (block.DigitFlags is { Count: > 0 })
+            {
+                return;
+            }
+
+            string[] dpFlags = { "DPOn", "AutoDP", "DPOff" };
+            var flags = new Dictionary<string, bool[]>(dpFlags.Length);
+            foreach (string flagName in dpFlags)
+            {
+                bool present = false;
+                foreach (JsonNode digitNode in digits)
+                {
+                    if (digitNode is JsonObject digitObj && digitObj.ContainsKey(flagName))
+                    {
+                        present = true;
+                        break;
+                    }
+                }
+
+                if (!present)
+                {
+                    continue;
+                }
+
+                var values = new bool[digits.Count];
+                for (int i = 0; i < digits.Count; i++)
+                {
+                    values[i] = digits[i] is JsonObject d
+                        && d[flagName] is JsonValue fv
+                        && fv.TryGetValue(out bool b)
+                        && b;
+                }
+
+                flags[flagName] = values;
+            }
+
+            if (flags.Count > 0)
+            {
+                block.DigitFlags = flags;
+            }
+        }
         private static void ApplyDefaultSubLampTable(BaseComponent component)
         {
             // Contract: layout.json may omit SubLampNumberTable. Absence means the empty
