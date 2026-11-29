@@ -15,6 +15,7 @@ namespace MfmeFmlDecoder.GameConfig
             GameConfigMapRegistry.Register(BLACKBOXGameConfigMap.SystemName, BLACKBOXGameConfigMap.Create);
             GameConfigMapRegistry.Register(ELECTROCOINGameConfigMap.SystemName, ELECTROCOINGameConfigMap.Create);
             GameConfigMapRegistry.Register(EPOCHGameConfigMap.SystemName, EPOCHGameConfigMap.Create);
+            GameConfigMapRegistry.Register(IGTS2000GameConfigMap.SystemName, IGTS2000GameConfigMap.Create);
             GameConfigMapRegistry.Register(IGTSPlusGameConfigMap.SystemName, IGTSPlusGameConfigMap.Create);
             GameConfigMapRegistry.Register(IMPACTGameConfigMap.SystemName, IMPACTGameConfigMap.Create);
             GameConfigMapRegistry.Register(M1ABGameConfigMap.SystemName, M1ABGameConfigMap.Create);
